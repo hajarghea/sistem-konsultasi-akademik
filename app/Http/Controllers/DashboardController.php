@@ -24,13 +24,13 @@ class DashboardController extends Controller
             ->take(5)
             ->get();
 
-        // Ambil jadwal konsultasi mendatang (Mendukung status dari Mobile App)
+        // Ambil jadwal konsultasi mendatπang (Mendukung status dari Mobile App)
         $jadwalMendatang = Konsultasi::whereDate('tanggal', '>=', today())
             ->whereIn('status', ['disetujui', 'pending', 'menunggu', 'Menunggu Konfirmasi', 'dijadwalkan'])
             ->orderBy('tanggal', 'asc')
             ->orderBy('jam_mulai', 'asc')
             ->take(5)
-            ->get();
+            ->get();`
 
         // Alias agar selaras dengan $jadwalPengingat di Blade
         $jadwalPengingat = $jadwalMendatang;

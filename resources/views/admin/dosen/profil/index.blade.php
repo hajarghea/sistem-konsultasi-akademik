@@ -22,11 +22,23 @@
     <div class="col-md-4">
         <div class="card border-0 shadow-sm text-center py-4 rounded-3 bg-white h-100">
             <div class="card-body">
-                <div class="mb-3">
-                    <span class="fs-1 bg-primary-subtle text-primary p-3 rounded-circle d-inline-block" style="width: 80px; height: 80px; line-height: 50px;">
-                        👤
-                    </span>
+                <!-- AVATAR DENGAN TOMBOL PREVIEW & UPLOAD FOTO -->
+                <div class="position-relative d-inline-block mb-3">
+                    @if(!empty($dosen->foto))
+                        <img id="profilePreview" src="{{ asset('storage/' . $dosen->foto) }}" alt="Foto Profil" class="rounded-circle object-fit-cover shadow-sm" style="width: 100px; height: 100px; border: 3px solid #e2e8f0;">
+                    @else
+                        <div id="avatarPlaceholder" class="fs-1 bg-primary-subtle text-primary rounded-circle d-flex align-items-center justify-content-center mx-auto" style="width: 100px; height: 100px;">
+                            👤
+                        </div>
+                        <img id="profilePreview" src="" alt="Foto Profil" class="rounded-circle object-fit-cover shadow-sm d-none" style="width: 100px; height: 100px; border: 3px solid #e2e8f0;">
+                    @endif
+
+                    <!-- Tombol Kamera (Trigger Input File) -->
+                    <label for="fotoInput" class="position-absolute bottom-0 end-0 bg-primary text-white rounded-circle d-flex align-items-center justify-content-center shadow" style="width: 32px; height: 32px; cursor: pointer; border: 2px solid #ffffff;" title="Ubah Foto Profil">
+                        📷
+                    </label>
                 </div>
+
                 <h5 class="fw-bold text-dark mb-1">{{ $dosen->nama }}</h5>
                 <p class="text-muted small mb-2">NIP. {{ $dosen->nip }}</p>
                 <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2 rounded-pill mb-3">
@@ -64,8 +76,13 @@
                 </button>
             </div>
             <div class="card-body pt-0">
-                <form action="{{ route('profil.update') }}" method="POST">
+                <!-- Tambahan enctype="multipart/form-data" untuk pengiriman berkas gambar -->
+                <form action="{{ route('profil.update') }}" method="POST" enctype="multipart/form-data">
                     @csrf
+
+                    <!-- Hidden File Input terhubung dengan Tombol Kamera -->
+                    <input type="file" name="foto" id="fotoInput" accept="image/*" class="d-none" onchange="previewImage(event)">
+
                     <div class="row g-3">
                         <div class="col-md-6">
                             <label class="form-label fw-semibold text-dark">Nama Lengkap & Gelar</label>
@@ -121,6 +138,30 @@
 
 @push('scripts')
 <script>
+    // Fungsi Preview Foto saat Dipilih dari Komputer
+    function previewImage(event) {
+        const reader = new FileReader();
+        const imageField = document.getElementById('profilePreview');
+        const placeholder = document.getElementById('avatarPlaceholder');
+        const btnEdit = document.getElementById('btn-edit');
+
+        reader.onload = function () {
+            if (reader.readyState === 2) {
+                imageField.src = reader.result;
+                imageField.classList.remove('d-none');
+                if (placeholder) {
+                    placeholder.classList.add('d-none');
+                }
+            }
+        }
+
+        if (event.target.files[0]) {
+            reader.readAsDataURL(event.target.files[0]);
+            // Otomatis aktifkan mode edit / tombol simpan jika foto diganti
+            btnEdit.click();
+        }
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
         const btnEdit = document.getElementById('btn-edit');
         const btnBatal = document.getElementById('btn-batal');

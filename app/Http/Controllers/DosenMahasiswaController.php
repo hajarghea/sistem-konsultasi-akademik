@@ -9,16 +9,44 @@ use Illuminate\Support\Facades\Auth;
 
 class DosenMahasiswaController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
         $dosenId = Auth::user()->dosen_id ?? 1; 
 
-        // Mengambil data mahasiswa beserta konsultasi terbarunya
-        $mahasiswa = Mahasiswa::with(['konsultasi' => function($query) {
-            $query->latest();
-        }])->where('dosen_id', $dosenId)->paginate(10);
+        $query = Mahasiswa::with(['konsultasi' => function($q) {
+            $q->latest();
+        }])->where('dosen_id', $dosenId);
 
-        return view('dosen.mahasiswa.index', compact('mahasiswa'));
+        // Fitur Pencarian berdasarkan nama atau NIM
+        if ($request->filled('q')) {
+            $q = $request->q;
+            $query->where(function($sub) use ($q) {
+                $sub->where('nama', 'like', "%{$q}%")
+                    ->orWhere('nim', 'like', "%{$q}%");
+            });
+        }
+
+        $mahasiswaList = $query->paginate(10);
+
+        // Transformasi data agar sesuai dengan atribut yang digunakan pada Blade View
+        $dataMahasiswa = $mahasiswaList->through(function ($mhs) {
+            $konsultasiTerakhir = $mhs->konsultasi->first();
+            
+            return (object) [
+                'id'                 => $mhs->id,
+                'nama'               => $mhs->nama,
+                'nim'                => $mhs->nim,
+                'foto'               => $mhs->foto ?? null, // Mengambil kolom foto dari database
+                'prodi'              => $mhs->jurusan ?? $mhs->prodi ?? 'Sistem Informasi',
+                'semester'           => $mhs->semester ? 'Semester ' . $mhs->semester : 'Semester 4',
+                'jumlah_bimbingan'   => $mhs->konsultasi->count() . 'x Pertemuan',
+                'konsultasi_terakhir'=> $konsultasiTerakhir && $konsultasiTerakhir->jadwal_temu 
+                                        ? $konsultasiTerakhir->jadwal_temu 
+                                        : 'Belum Ada',
+            ];
+        });
+
+        return view('dosen.mahasiswa.index', compact('dataMahasiswa'));
     }
 
     public function create()
@@ -35,7 +63,13 @@ class DosenMahasiswaController extends Controller
             'angkatan'     => 'required|numeric',
             'tanggal_temu' => 'nullable|date',
             'jam_temu'     => 'nullable',
+            'foto'         => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
         ]);
+
+        $fotoPath = null;
+        if ($request->hasFile('foto')) {
+            $fotoPath = $request->file('foto')->store('mahasiswa', 'public');
+        }
 
         // 1. Simpan Data Mahasiswa
         $mahasiswa = Mahasiswa::create([
@@ -43,6 +77,7 @@ class DosenMahasiswaController extends Controller
             'nama'     => $request->nama,
             'jurusan'  => $request->jurusan,
             'angkatan' => $request->angkatan,
+            'foto'     => $fotoPath,
             'dosen_id' => Auth::user()->dosen_id ?? 1,
         ]);
 
@@ -90,15 +125,22 @@ class DosenMahasiswaController extends Controller
             'angkatan'     => 'required|numeric',
             'tanggal_temu' => 'nullable|date',
             'jam_temu'     => 'nullable',
+            'foto'         => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
         ]);
 
-        // Update data mahasiswa
-        $mahasiswa->update([
+        $dataUpdate = [
             'nim'      => $request->nim,
             'nama'     => $request->nama,
             'jurusan'  => $request->jurusan,
             'angkatan' => $request->angkatan,
-        ]);
+        ];
+
+        if ($request->hasFile('foto')) {
+            $dataUpdate['foto'] = $request->file('foto')->store('mahasiswa', 'public');
+        }
+
+        // Update data mahasiswa
+        $mahasiswa->update($dataUpdate);
 
         // Update atau buat jadwal konsultasi baru jika tanggal diisi
         if ($request->filled('tanggal_temu')) {

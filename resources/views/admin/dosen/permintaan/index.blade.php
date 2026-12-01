@@ -32,7 +32,7 @@
                             <!-- LOGIKA STATUS BADGE -->
                             @php $status = strtolower($item->status ?? 'menunggu konfirmasi'); @endphp
 
-                            @if(in_array($status, ['menunggu', 'pending', 'menunggu konfirmasi']))
+                            @if(in_array($status, ['menunggu', 'pending', 'menunggu konfirmasi', 'menunggu response']))
                                 <span class="badge bg-warning text-dark px-3 py-2 rounded-pill fw-semibold">🟡 Menunggu Response</span>
                             @elseif(in_array($status, ['dijadwalkan', 'disetujui', 'approved']))
                                 <span class="badge bg-success px-3 py-2 rounded-pill fw-semibold">🟢 Dijadwalkan</span>
@@ -40,6 +40,8 @@
                                 <span class="badge bg-info text-dark px-3 py-2 rounded-pill fw-semibold">🟧 Rescheduled</span>
                             @elseif($status == 'ditolak')
                                 <span class="badge bg-danger px-3 py-2 rounded-pill fw-semibold">🔴 Ditolak</span>
+                            @elseif($status == 'selesai')
+                                <span class="badge bg-secondary px-3 py-2 rounded-pill fw-semibold">⚪ Selesai</span>
                             @else
                                 <span class="badge bg-secondary px-3 py-2 rounded-pill fw-semibold">⚪ {{ ucfirst($item->status) }}</span>
                             @endif
@@ -54,10 +56,14 @@
                         </div>
                         <div class="col-md-6">
                             <strong>Waktu Bimbingan:</strong> 
-                            @if($item->tanggal)
-                                <span class="text-dark fw-semibold">{{ $item->tanggal }} ({{ $item->jam_mulai }} - {{ $item->jam_selesai }})</span>
+                            <!-- 🟢 PERBAIKAN LOGIKA: Menampilkan Tanggal & Jam jika terisi di database -->
+                            @if(!empty($item->tanggal))
+                                <span class="text-dark fw-semibold">
+                                    {{ \Carbon\Carbon::parse($item->tanggal)->format('d-m-Y') }} 
+                                    ({{ substr($item->jam_mulai, 0, 5) }} - {{ substr($item->jam_selesai, 0, 5) }})
+                                </span>
                             @else
-                                <span class="text-muted fst-italic">Belum Disetujui</span>
+                                <span class="text-muted fst-italic">Belum Diatur</span>
                             @endif
                         </div>
                     </div>
@@ -74,17 +80,44 @@
                             👁 Detail
                         </button>
 
-                        <!-- Tombol Tolak dengan Catatan (Bisa diakses kapan saja jika belum ditolak) -->
-                        @if(strtolower($item->status ?? '') != 'ditolak')
+                        @php $st = strtolower($item->status ?? ''); @endphp
+
+                        <!-- KONDISI 1: JIKA STATUS MASIH MENUNGGU KONFIRMASI / RESPONSE -->
+                        @if(in_array($st, ['menunggu', 'pending', 'menunggu konfirmasi', 'menunggu response']))
+                            <!-- Tombol Tolak -->
                             <button class="btn btn-outline-danger px-3 py-1 fw-semibold" data-bs-toggle="modal" data-bs-target="#tolakModal{{ $item->id }}">
                                 ✖ Tolak dengan Catatan
                             </button>
-                        @endif
 
-                        <!-- Tombol Terima / Ubah Jadwal -->
-                        <button class="btn btn-success px-4 py-1 fw-semibold" data-bs-toggle="modal" data-bs-target="#jadwalModal{{ $item->id }}">
-                            📅 {{ in_array(strtolower($item->status ?? ''), ['dijadwalkan', 'disetujui', 'reschedule']) ? 'Ubah Jadwal & Catatan' : 'Terima & Atur Jadwal' }}
-                        </button>
+                            <!-- Tombol Konfirmasi Terima -->
+                            <form action="{{ route('permintaan.terima', $item->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Apakah Anda yakin ingin menyetujui permintaan bimbingan ini sesuai jadwal?')">
+                                @csrf
+                                <button type="submit" class="btn btn-success px-3 py-1 fw-semibold">
+                                    ✔ Konfirmasi Terima
+                                </button>
+                            </form>
+
+                            <!-- Tombol Reschedule -->
+                            <button class="btn btn-primary px-3 py-1 fw-semibold" data-bs-toggle="modal" data-bs-target="#jadwalModal{{ $item->id }}">
+                                📅 Terima & Reschedule
+                            </button>
+
+                        <!-- KONDISI 2: JIKA STATUS SUDAH SELESAI ATAU DITOLAK -->
+                        @elseif(in_array($st, ['selesai', 'ditolak']))
+                            <form action="{{ route('permintaan.destroy', $item->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Apakah Anda yakin ingin menghapus data bimbingan ini?')">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="btn btn-danger px-3 py-1 fw-semibold">
+                                    🗑 Hapus Data
+                                </button>
+                            </form>
+
+                        <!-- KONDISI 3: JIKA STATUS SUDAH DIJADWALKAN / DISETUJUI / RESCHEDULE -->
+                        @else
+                            <span class="badge bg-light text-success border border-success px-3 py-2 align-self-center">
+                                ✓ Sudah Dikonfirmasi
+                            </span>
+                        @endif
                     </div>
                 </div>
             </div>
@@ -146,12 +179,12 @@
                 </div>
             </div>
 
-            <!-- MODAL TERIMA & ATUR JADWAL -->
+            <!-- MODAL TERIMA & RESCHEDULE -->
             <div class="modal fade" id="jadwalModal{{ $item->id }}" tabindex="-1" aria-hidden="true">
                 <div class="modal-dialog modal-dialog-centered">
                     <div class="modal-content border-0 shadow-lg rounded-3">
                         <div class="modal-header border-bottom-0">
-                            <h5 class="modal-title fw-bold text-success">🟢 Terima & Atur Jadwal</h5>
+                            <h5 class="modal-title fw-bold text-primary">📅 Terima & Reschedule Jadwal</h5>
                             <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                         </div>
                         <form action="{{ route('permintaan.jadwal', $item->id) }}" method="POST">
@@ -164,17 +197,17 @@
 
                             <div class="modal-body p-4">
                                 <div class="mb-3">
-                                    <label class="form-label fw-semibold text-dark small">Tanggal Konsultasi</label>
-                                    <input type="date" class="form-control" name="tanggal" value="{{ $item->tanggal ?? now()->toDateString() }}" required>
+                                    <label class="form-label fw-semibold text-dark small">Tanggal Konsultasi Baru</label>
+                                    <input type="date" class="form-control" name="tanggal" value="{{ $item->tanggal ? \Carbon\Carbon::parse($item->tanggal)->format('Y-m-d') : now()->toDateString() }}" required>
                                 </div>
                                 <div class="row g-2 mb-3">
                                     <div class="col-6">
                                         <label class="form-label fw-semibold text-dark small">Jam Mulai</label>
-                                        <input type="time" class="form-control" name="jam_mulai" value="{{ $item->jam_mulai ?? '09:00' }}" required>
+                                        <input type="time" class="form-control" name="jam_mulai" step="1" value="{{ $item->jam_mulai ? substr($item->jam_mulai, 0, 5) : '09:00' }}" required>
                                     </div>
                                     <div class="col-6">
                                         <label class="form-label fw-semibold text-dark small">Jam Selesai</label>
-                                        <input type="time" class="form-control" name="jam_selesai" value="{{ $item->jam_selesai ?? '10:00' }}" required>
+                                        <input type="time" class="form-control" name="jam_selesai" step="1" value="{{ $item->jam_selesai ? substr($item->jam_selesai, 0, 5) : '10:00' }}" required>
                                     </div>
                                 </div>
                                 <div class="mb-3">
@@ -193,13 +226,13 @@
                                     <input type="text" class="form-control" name="lokasi" value="{{ $item->lokasi ?? 'Ruang Dosen 203' }}" required>
                                 </div>
                                 <div class="mb-2">
-                                    <label class="form-label fw-semibold text-dark small">Catatan Tambahan</label>
-                                    <textarea class="form-control" name="catatan_dosen" rows="2">{{ $item->catatan_dosen }}</textarea>
+                                    <label class="form-label fw-semibold text-dark small">Catatan Reschedule</label>
+                                    <textarea class="form-control" name="catatan_dosen" rows="2" placeholder="Alasan/instruksi jadwal baru...">{{ $item->catatan_dosen }}</textarea>
                                 </div>
                             </div>
                             <div class="modal-footer border-top-0 d-flex justify-content-end gap-2">
                                 <button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Batal</button>
-                                <button type="submit" class="btn btn-success px-4 fw-semibold">✔ Konfirmasi & Simpan</button>
+                                <button type="submit" class="btn btn-primary px-4 fw-semibold">💾 Simpan Jadwal Baru</button>
                             </div>
                         </form>
                     </div>

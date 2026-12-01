@@ -96,7 +96,7 @@
                 <!-- Navigasi Bulan -->
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <button class="btn btn-sm btn-light border rounded-circle" id="prevMonth" style="width: 28px; height: 28px; padding: 0;">&lt;</button>
-                    <span class="fw-bold text-dark" id="monthYearTitle">Agustus 2026</span>
+                    <span class="fw-bold text-dark" id="monthYearTitle">Bulan Tahun</span>
                     <button class="btn btn-sm btn-light border rounded-circle" id="nextMonth" style="width: 28px; height: 28px; padding: 0;">&gt;</button>
                 </div>
 
@@ -147,7 +147,11 @@
 
                 <div class="d-flex flex-column gap-3" id="agendaList">
                     @forelse($jadwal as $item)
-                        <div class="card border-0 bg-light rounded-3 agenda-item" data-tanggal="{{ $item->tanggal }}">
+                        @php
+                            // Format tanggal dipastikan YYYY-MM-DD
+                            $cleanTanggal = \Carbon\Carbon::parse($item->tanggal)->format('Y-m-d');
+                        @endphp
+                        <div class="card border-0 bg-light rounded-3 agenda-item" data-tanggal="{{ $cleanTanggal }}">
                             <div class="card-body p-3">
                                 <div class="d-flex justify-content-between align-items-center">
                                     <div class="d-flex align-items-center gap-3">
@@ -164,7 +168,7 @@
                                                 <strong>Topik:</strong> {{ $item->topik }}
                                             </p>
                                             <span class="text-secondary small">
-                                                📍 <strong>Lokasi/Metode:</strong> {{ $item->lokasi ?? '-' }} ({{ $item->tanggal }})
+                                                📍 <strong>Lokasi/Metode:</strong> {{ $item->lokasi ?? '-' }} ({{ $cleanTanggal }})
                                             </span>
                                         </div>
                                     </div>
@@ -235,7 +239,7 @@
                                         <div class="modal-body p-4">
                                             <div class="mb-3">
                                                 <label class="form-label fw-semibold text-dark small">Tanggal Konsultasi Baru</label>
-                                                <input type="date" class="form-control" name="tanggal" value="{{ $item->tanggal }}" required>
+                                                <input type="date" class="form-control" name="tanggal" value="{{ $cleanTanggal }}" required>
                                             </div>
                                             <div class="row g-2 mb-3">
                                                 <div class="col-6">
@@ -286,7 +290,7 @@
     </div>
 </div>
 
-<!-- SCRIPT FILTER KALENDER INTERAKTIF -->
+<!-- SCRIPT FILTER KALENDER INTERAKTIF REAL-TIME -->
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     const calendarGrid = document.getElementById('calendarGrid');
@@ -294,17 +298,33 @@ document.addEventListener('DOMContentLoaded', function () {
     const resetFilterBtn = document.getElementById('resetFilterBtn');
     const agendaItems = document.querySelectorAll('.agenda-item');
 
-    // Ambil semua daftar tanggal yang memiliki agenda dari database/HTML
+    // Ambil daftar tanggal yang memiliki agenda dari database/HTML
     const datesWithAgenda = new Set();
+    const allDatesArray = [];
+
     agendaItems.forEach(item => {
-        if (item.dataset.tanggal) {
-            datesWithAgenda.add(item.dataset.tanggal);
+        let rawDate = item.dataset.tanggal;
+        if (rawDate) {
+            // Ambil hanya bagian YYYY-MM-DD
+            let cleanDate = rawDate.split(' ')[0];
+            datesWithAgenda.add(cleanDate);
+            allDatesArray.push(cleanDate);
         }
     });
 
-    // Tanggal default (Agustus 2026)
-    let currentYear = 2026;
-    let currentMonth = 7; // Index 0-based (7 = Agustus)
+    // DINAMIS REAL-TIME: Ambil bulan dan tahun berjalan
+    const today = new Date();
+    let currentYear = today.getFullYear();
+    let currentMonth = today.getMonth();
+
+    // Jika ada agenda, prioritaskan menampilkan bulan dari agenda pertama
+    if (allDatesArray.length > 0) {
+        const parts = allDatesArray[0].split('-');
+        if (parts.length === 3) {
+            currentYear = parseInt(parts[0]);
+            currentMonth = parseInt(parts[1]) - 1;
+        }
+    }
 
     const monthNames = [
         "Januari", "Februari", "Maret", "April", "Mei", "Juni", 
@@ -364,7 +384,8 @@ document.addEventListener('DOMContentLoaded', function () {
         let visibleCount = 0;
 
         agendaItems.forEach(item => {
-            if (item.dataset.tanggal === selectedDate) {
+            let itemDate = item.dataset.tanggal.split(' ')[0];
+            if (itemDate === selectedDate) {
                 item.style.display = 'block';
                 visibleCount++;
             } else {

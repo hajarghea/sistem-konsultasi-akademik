@@ -29,10 +29,26 @@
                 <div class="card-body p-4 d-flex flex-column justify-content-between">
                     <div>
                         <!-- Info Utama & Status -->
-                        <div class="d-flex justify-content-between align-items-start mb-2">
-                            <div>
-                                <h5 class="fw-bold text-dark mb-0">👤 {{ $item->nama }}</h5>
-                                <span class="text-muted small">NIM: {{ $item->nim }}</span>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div class="d-flex align-items-center gap-2">
+                                {{-- Foto Profil Mahasiswa --}}
+                                @if(!empty($item->foto))
+                                    <img src="{{ asset('storage/' . $item->foto) }}" 
+                                         alt="{{ $item->nama }}" 
+                                         class="rounded-circle object-fit-cover" 
+                                         style="width: 40px; height: 40px;"
+                                         onerror="this.onerror=null;this.src='https://ui-avatars.com/api/?name={{ urlencode($item->nama) }}&background=DBEAFE&color=2563EB';" />
+                                @else
+                                    <img src="https://ui-avatars.com/api/?name={{ urlencode($item->nama) }}&background=DBEAFE&color=2563EB" 
+                                         alt="{{ $item->nama }}" 
+                                         class="rounded-circle" 
+                                         style="width: 40px; height: 40px;" />
+                                @endif
+
+                                <div>
+                                    <h5 class="fw-bold text-dark mb-0" style="font-size: 1rem;">{{ $item->nama }}</h5>
+                                    <span class="text-muted small">NIM: {{ $item->nim }}</span>
+                                </div>
                             </div>
                             <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 small">
                                 Aktif

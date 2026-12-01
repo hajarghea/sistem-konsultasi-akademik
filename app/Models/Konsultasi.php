@@ -16,20 +16,17 @@ class Konsultasi extends Model
         'nim',
         'program_studi',
         'semester',
-        'dosen_nama',   
-        'nip',          
+        'dosen_nama',
+        'nip',
         'topik',
         'keluhan',
         'status',
         'tanggal',
-        'jam',          
         'jam_mulai',
         'jam_selesai',
         'metode',
         'lokasi',
         'catatan_dosen',
-        'tindak_lanjut',
-        'mahasiswa_id',
     ];
 
     /**
